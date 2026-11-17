@@ -2,6 +2,7 @@
 """Testes do zotero_relevancia. Rode: python3 zotero_relevancia_test.py"""
 
 import os
+import sqlite3
 import sys
 import tempfile
 import time
@@ -280,6 +281,26 @@ class TestContratoComZoteroTags(unittest.TestCase):
         for coluna in ("item_key", "tier", "flags", "fwci"):
             self.assertIn(coluna, z.COLUNAS)
 
+
+class TestAbrirLeitura(unittest.TestCase):
+    def test_ve_o_que_esta_so_no_wal(self):
+        # o Zotero 7 deixa o commit no -wal ate o checkpoint; immutable nao via
+        tmp = tempfile.mkdtemp()
+        banco = os.path.join(tmp, "z.sqlite")
+        zotero = sqlite3.connect(banco)
+        zotero.execute("pragma journal_mode=wal")
+        zotero.execute("pragma wal_autocheckpoint=0")
+        zotero.execute("create table items (itemID integer)")
+        zotero.execute("insert into items values (1)")
+        zotero.commit()
+        zotero.execute("insert into items values (2)")
+        zotero.commit()
+        try:
+            con = z.abrir_leitura(banco)
+            self.assertEqual(con.execute("select count(*) from items").fetchone()[0], 2)
+            con.close()
+        finally:
+            zotero.close()
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

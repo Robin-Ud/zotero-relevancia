@@ -19,8 +19,10 @@ uma delas quebra o taguear silenciosamente — o teste
   HTTP 400. Por isso a busca usa `normalizar_titulo()`, que só deixa `[a-z0-9 ]`.
 - **`marcar_flags()` não pode depender de `pontuar()`.** Elas rodam em ordem no
   fluxo real, mas `fi_implausivel` é lido com `.get()` de propósito.
-- **O banco é aberto com `immutable=1`.** É o que deixa rodar com o Zotero
-  aberto; conexão normal dá `database is locked`.
+- **O banco é lido por `abrir_leitura()`**: copia banco + `-wal` e lê a cópia
+  em memória. Conexão normal dá `database is locked` com o Zotero aberto, e
+  `immutable=1` (o jeito antigo) ignora o WAL do Zotero 7 e lê um retrato velho
+  (em 17/11/2026 lia o banco de 13/11, sem os itens novos).
 - **Ausência confirmada também vai para o cache** (valor `{}`), para não
   reconsultar todo run um item que o OpenAlex não tem. Mas só quando não houve
   falha de rede — senão o cache guardaria um falso negativo.

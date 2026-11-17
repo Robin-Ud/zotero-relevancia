@@ -20,8 +20,10 @@ import datetime
 import json
 import os
 import re
+import shutil
 import sqlite3
 import sys
+import tempfile
 import time
 import unicodedata
 import urllib.error
@@ -279,6 +281,30 @@ class OpenAlex:
 # --------------------------------------------------------------------------
 # Leitura do banco
 # --------------------------------------------------------------------------
+
+def abrir_leitura(banco):
+    """Abre o banco do Zotero so para ler, com ele aberto ou fechado.
+
+    O Zotero 7 grava em WAL: o que ele salvou desde o ultimo checkpoint mora em
+    banco-wal, nao no banco. `immutable=1` passava pelo lock, mas ignorava o WAL
+    e lia um retrato de dias atras. Aqui banco + wal sao copiados para uma pasta
+    temporaria e a copia vai inteira para a memoria: ve tudo o que o Zotero ja
+    commitou, sem tocar no lock dele. Se ele fizer checkpoint entre as duas
+    copias a leitura sai um pouco velha, nunca corrompida."""
+    tmp = tempfile.mkdtemp(prefix="zotero-leitura-")
+    try:
+        copia = os.path.join(tmp, "zotero.sqlite")
+        shutil.copy2(banco, copia)
+        if os.path.exists(banco + "-wal"):
+            shutil.copy2(banco + "-wal", copia + "-wal")
+        origem = sqlite3.connect(copia)
+        memoria = sqlite3.connect(":memory:")
+        origem.backup(memoria)
+        origem.close()
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return memoria
+
 
 def campo(con, item_id, nome):
     linha = con.execute(
@@ -573,7 +599,7 @@ def main(argv=None):
     if not os.path.exists(cfg["banco"]):
         sys.exit("nao achei o banco do Zotero em %s" % cfg["banco"])
 
-    con = sqlite3.connect("file:%s?immutable=1" % cfg["banco"], uri=True)
+    con = abrir_leitura(cfg["banco"])
     try:
         itens = coletar_itens(con)
     finally:
