@@ -1,6 +1,6 @@
 {
   "_comentario": "Caminhos e regua do zotero_relevancia. Mexa aqui, nao no .py.",
-  "banco": "~/zotero/zotero.sqlite",
+  "banco": "/home/rud/thgs/zotero/pdfs/zotero.sqlite",
   "dir_csv": "saida",
   "cache": "~/.cache/zotero-relevancia/openalex.json",
 
